@@ -1,0 +1,29 @@
+version: 0.2
+env:
+  variables:
+    TF_IN_AUTOMATION: "true"
+
+phases:
+  install:
+    commands:
+      - echo "Installing Terraform..."
+      - TF_VERSION=1.7.5
+      - curl -s -L -o /tmp/terraform.zip "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip"
+      - unzip -o /tmp/terraform.zip -d /usr/local/bin
+      - terraform -version
+  pre_build:
+    commands:
+      - echo "Terraform init & validate..."
+      - terraform init                   -backend-config="bucket=${TF_BACKEND_BUCKET}"                   -backend-config="key=${TF_BACKEND_KEY}"                   -backend-config="region=${TF_BACKEND_REGION}"                   -backend-config="dynamodb_table=${TF_BACKEND_DDB}"
+      - terraform fmt -check || true
+      - terraform validate
+  build:
+    commands:
+      - echo "Running terraform plan..."
+      - terraform plan -out=tfplan                   -var="project_name=net-foundation"                   -var="region=${AWS_DEFAULT_REGION}"                   -var="vpc_cidr=10.232.0.0/22"                   -var='azs=["eu-west-2a","eu-west-2b","eu-west-2c"]'                   -var="create_network_firewall=true"
+      - terraform show -no-color tfplan > plan.txt
+artifacts:
+  files:
+    - tfplan
+    - plan.txt
+  name: plan_output
